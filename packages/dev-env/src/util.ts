@@ -64,9 +64,10 @@ export const mockResolvers = (
 
 export const mockMailer = (pds: TestPds) => {
   const mailer = pds.ctx.mailer
-  const _origSendMail = mailer.transporter.sendMail
+  // bind keeps both sendMail overloads; call would pick the callback one.
+  const _origSendMail = mailer.transporter.sendMail.bind(mailer.transporter)
   mailer.transporter.sendMail = async (opts) => {
-    const result = await _origSendMail.call(mailer.transporter, opts)
+    const result = await _origSendMail(opts)
     console.log(`✉️ Email: ${JSON.stringify(result, null, 2)}`)
     return result
   }

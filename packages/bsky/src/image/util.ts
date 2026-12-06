@@ -22,7 +22,9 @@ export type ImageInfo = Dimensions & {
 
 export type Dimensions = { height: number; width: number }
 
-export const formatsToMimes = new Map<keyof FormatEnum, ImageMime>([
+// Keyed by the format names sharp reports, including aliases (jpg, tif, avif)
+// that sharp 0.35 no longer lists in FormatEnum.
+export const formatsToMimes = new Map<string, ImageMime>([
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
   ['png', 'image/png'],

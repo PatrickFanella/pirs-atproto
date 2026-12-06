@@ -28,10 +28,6 @@ describe('http server instrumentation', () => {
   let origin: string
 
   beforeAll(async () => {
-    // Records both the old "http.server.duration" and the stable
-    // "http.server.request.duration" metrics
-    process.env.OTEL_SEMCONV_STABILITY_OPT_IN = 'http/dup'
-
     // Also registers the context manager that carries rpcMetadata
     tracerProvider.register()
 
@@ -67,7 +63,6 @@ describe('http server instrumentation', () => {
     await tracerProvider.shutdown()
     trace.disable()
     context.disable()
-    delete process.env.OTEL_SEMCONV_STABILITY_OPT_IN
   })
 
   beforeAll(async () => {
@@ -118,7 +113,8 @@ describe('http server instrumentation', () => {
       '/xrpc/com.example.otherMethod',
       UNKNOWN_XRPC_ROUTE,
     ]
+    // instrumentation-http 0.222 emits only the stable metric; the old
+    // "http.server.duration" metric and its opt-in were removed.
     expect(routesOf('http.server.request.duration')).toEqual(expected)
-    expect(routesOf('http.server.duration')).toEqual(expected)
   })
 })
