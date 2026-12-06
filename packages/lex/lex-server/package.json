@@ -44,6 +44,7 @@
     "@atproto/lex-data": "workspace:^",
     "@atproto/lex-json": "workspace:^",
     "@atproto/lex-schema": "workspace:^",
+    "@types/ws": "^8.18.1",
     "http-terminator": "^3.2.0",
     "tslib": "^2.8.1",
     "ws": "^8.18.3"
@@ -51,7 +52,6 @@
   "devDependencies": {
     "@atproto/lex": "workspace:^",
     "@atproto/lex-client": "workspace:^",
-    "@types/ws": "^8.18.1",
     "vitest": "^4.1.10"
   },
   "scripts": {
