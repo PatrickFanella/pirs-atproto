@@ -2,6 +2,25 @@ import { type AtpAgent, ToolsOzoneTeamDefs } from '@atproto/api'
 import { type SeedClient, TestNetwork, basicSeed } from '@atproto/dev-env'
 import { forSnapshot } from './_util.js'
 
+// listMembers orders by createdAt, then handle. The members ozone seeds at startup
+// (admins, then triage, then moderators) have no handle and can share a createdAt
+// millisecond, so the database may return them in either order. Sort ties the way
+// they were seeded, so the snapshot does not depend on that order.
+const seedOrder: string[] = [
+  ToolsOzoneTeamDefs.ROLEADMIN,
+  ToolsOzoneTeamDefs.ROLETRIAGE,
+  ToolsOzoneTeamDefs.ROLEMODERATOR,
+]
+const compareHandles = (a?: string, b?: string) =>
+  a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : a < b ? -1 : 1
+const inListOrder = (members: ToolsOzoneTeamDefs.Member[]) =>
+  [...members].sort(
+    (a, b) =>
+      (a.createdAt ?? '').localeCompare(b.createdAt ?? '') ||
+      compareHandles(a.profile?.handle, b.profile?.handle) ||
+      seedOrder.indexOf(a.role) - seedOrder.indexOf(b.role),
+  )
+
 describe('team management', () => {
   let network: TestNetwork
   let adminAgent: AtpAgent
@@ -46,8 +65,8 @@ describe('team management', () => {
         triageAgent.tools.ozone.team.listMembers({}),
       ])
 
-      expect(forSnapshot(forAdmin.members)).toMatchSnapshot()
-      expect(forSnapshot(forTriage.members)).toMatchSnapshot()
+      expect(forSnapshot(inListOrder(forAdmin.members))).toMatchSnapshot()
+      expect(forSnapshot(inListOrder(forTriage.members))).toMatchSnapshot()
       // Validate that the list looks the same to both admin and triage members
 
       expect(forAdmin.members.length).toEqual(forTriage.members.length)
