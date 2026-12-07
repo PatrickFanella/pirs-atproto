@@ -225,21 +225,62 @@ export class TestNetwork extends TestNetworkNoAppView {
 
   async close() {
     try {
-      await this.processAll()
+      await closeStage('drain', { processAll: this.processAll() })
     } finally {
-      await allFulfilled([
-        ...this.feedGens.map(async (fg) => fg.close()),
-        this.ozone.close(),
-        this.bsky.close(),
-        this.bsync.close(),
-        this.pds.close(),
-        this.plc.close(),
-        this.introspect?.close(),
-      ])
+      await closeStage('shutdown', {
+        ...Object.fromEntries(
+          this.feedGens.map((fg, i) => [`feedGen${i}`, fg.close()]),
+        ),
+        ozone: this.ozone.close(),
+        bsky: this.bsky.close(),
+        bsync: this.bsync.close(),
+        pds: this.pds.close(),
+        plc: this.plc.close(),
+        introspect: this.introspect?.close(),
+      })
     }
   }
 
   async [Symbol.asyncDispose]() {
     await this.close()
+  }
+}
+
+// A stalled drain or shutdown must not hang a test file's afterAll: on CI,
+// threadgating's network.close() once hit the 40 s hookTimeout after every
+// test had passed (run 47895867783). Each stage gets CLOSE_STAGE_TIMEOUT_MS;
+// on a stall, close() logs the parts still pending and moves on. Errors still
+// propagate as before.
+const CLOSE_STAGE_TIMEOUT_MS = 15_000
+
+async function closeStage(
+  stage: string,
+  parts: Record<string, Promise<unknown> | undefined>,
+): Promise<void> {
+  const pending = new Set(Object.keys(parts))
+  const done = allFulfilled(
+    Object.entries(parts).map(async ([name, part]) => {
+      try {
+        await part
+      } finally {
+        pending.delete(name)
+      }
+    }),
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stalled = new Promise<true>((resolve) => {
+    timer = setTimeout(() => resolve(true), CLOSE_STAGE_TIMEOUT_MS)
+  })
+  try {
+    if (await Promise.race([done.then(() => false), stalled])) {
+      // Whatever fails after the stall was reported must not become an
+      // unhandled rejection in the test worker.
+      done.catch(() => undefined)
+      console.warn(
+        `TestNetwork.close(): ${stage} still pending after ${CLOSE_STAGE_TIMEOUT_MS} ms: ${[...pending].join(', ')}`,
+      )
+    }
+  } finally {
+    clearTimeout(timer)
   }
 }
