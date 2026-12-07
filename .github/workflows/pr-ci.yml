@@ -3,6 +3,9 @@ name: PR CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Merge commits on main are tested too, not only PR heads.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +13,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new PR push replaces its run; every merge commit on main finishes its own.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changeset:
